@@ -21,7 +21,11 @@ import {
   ArrowRight,
   Box,
   Info,
-  XCircle
+  XCircle,
+  Sun,
+  Moon,
+  RefreshCw,
+  Sparkles
 } from "lucide-react";
 import jsPDF from "jspdf";
 import "./App.css";
@@ -48,6 +52,23 @@ function App() {
   const [globalSearch, setGlobalSearch] = useState("");
   const [dashTimeframe, setDashTimeframe] = useState("7d");
   const [dashModelFilter, setDashModelFilter] = useState("ALL");
+  const [darkMode, setDarkMode] = useState(() => {
+    try {
+      return localStorage.getItem("modelwatch_theme") === "dark";
+    } catch {
+      return false;
+    }
+  });
+  const [driftThreshold, setDriftThreshold] = useState(0.25);
+
+  useEffect(() => {
+    document.documentElement.setAttribute("data-theme", darkMode ? "dark" : "light");
+    try {
+      localStorage.setItem("modelwatch_theme", darkMode ? "dark" : "light");
+    } catch {
+      // ignore storage errors
+    }
+  }, [darkMode]);
 
   const [driftData, setDriftData] = useState(null);
   const [apiStatus, setApiStatus] = useState("Checking...");
@@ -1503,18 +1524,80 @@ const handleRegressionEvaluation = async () => {
               <Menu size={22} />
             </button>
 
-            <div className="mw-topbar-search">
-              <Search size={16} />
-              <input
-                type="text"
-                placeholder="Search models, datasets, or experiments..."
-                value={globalSearch}
-                onChange={(e) => setGlobalSearch(e.target.value)}
-              />
+            <div className="mw-search-wrap">
+              <div className="mw-topbar-search">
+                <Search size={16} />
+                <input
+                  type="text"
+                  placeholder="Search models, datasets, or pages..."
+                  value={globalSearch}
+                  onChange={(e) => setGlobalSearch(e.target.value)}
+                />
+                {globalSearch && (
+                  <button
+                    type="button"
+                    onClick={() => setGlobalSearch("")}
+                    aria-label="Clear search"
+                    style={{ color: "var(--text-3)", display: "inline-flex" }}
+                  >
+                    <X size={14} />
+                  </button>
+                )}
+              </div>
+
+              {globalSearch.trim() !== "" && (() => {
+                const q = globalSearch.toLowerCase().trim();
+                const pageMatches = menuItems
+                  .filter((m) => m.name.toLowerCase().includes(q) || (m.name === "Overview" && "dashboard".includes(q)))
+                  .map((m) => ({ label: m.name === "Overview" ? "Dashboard" : m.name, meta: "Page", page: m.name }));
+                const modelMatches = trainedRegistry
+                  .filter((m) => (m.version || "").toLowerCase().includes(q) || (m.algorithm || "").toLowerCase().includes(q))
+                  .map((m) => ({ label: `${m.version} (${m.algorithm || "Model"})`, meta: "Trained Model", page: "Trained Model Registry" }));
+                const regMatches = registeredModels
+                  .filter((m) => (m.name || "").toLowerCase().includes(q))
+                  .map((m) => ({ label: m.name, meta: "Registered Model", page: "Models" }));
+                const allMatches = [...pageMatches, ...modelMatches, ...regMatches].slice(0, 8);
+
+                return (
+                  <div className="mw-search-dropdown">
+                    {allMatches.length === 0 ? (
+                      <div style={{ padding: "10px 12px", fontSize: "12.5px", color: "var(--text-3)" }}>
+                        No matches for "{globalSearch}"
+                      </div>
+                    ) : (
+                      allMatches.map((item, idx) => (
+                        <button
+                          key={idx}
+                          type="button"
+                          className="mw-search-item"
+                          onClick={() => {
+                            setActivePage(item.page);
+                            setGlobalSearch("");
+                            setMobileMenuOpen(false);
+                          }}
+                        >
+                          <span>{item.label}</span>
+                          <span className="mw-search-item-meta">{item.meta}</span>
+                        </button>
+                      ))
+                    )}
+                  </div>
+                );
+              })()}
             </div>
           </div>
 
           <div className="top-actions">
+            <button
+              type="button"
+              className="mw-theme-btn"
+              onClick={() => setDarkMode((prev) => !prev)}
+              aria-label={darkMode ? "Switch to light mode" : "Switch to dark mode"}
+              title={darkMode ? "Switch to Light Mode" : "Switch to Dark Mode"}
+            >
+              {darkMode ? <Sun size={17} /> : <Moon size={17} />}
+            </button>
+
             <div className="mw-bell-wrap">
               <button
                 className="icon-button"
@@ -1556,7 +1639,7 @@ const handleRegressionEvaluation = async () => {
           const activeModelObj = trainedRegistry.find((m) => m.version === trainedActiveVersion) || trainedRegistry[trainedRegistry.length - 1];
           const activeR2Display = activeModelObj?.r2_score != null ? `${(Number(activeModelObj.r2_score) * 100).toFixed(1)}%` : "79.1%";
 
-          const multiPerfData = [
+          const baseMultiPerf7d = [
             { date: "Apr 28", rf_v5: 0.72, gb_v3: 0.68, ridge_v4: 0.59, dt_v2: 0.41 },
             { date: "Apr 29", rf_v5: 0.74, gb_v3: 0.69, ridge_v4: 0.60, dt_v2: 0.43 },
             { date: "Apr 30", rf_v5: 0.75, gb_v3: 0.67, ridge_v4: 0.58, dt_v2: 0.42 },
@@ -1565,6 +1648,20 @@ const handleRegressionEvaluation = async () => {
             { date: "May 3",  rf_v5: 0.79, gb_v3: 0.71, ridge_v4: 0.60, dt_v2: 0.43 },
             { date: "May 4",  rf_v5: Number(activeModelObj?.r2_score || 0.791), gb_v3: 0.71, ridge_v4: 0.61, dt_v2: 0.45 }
           ];
+          const multiPerfData = dashTimeframe === "30d"
+            ? [
+                { date: "Wk 1", rf_v5: 0.66, gb_v3: 0.63, ridge_v4: 0.55, dt_v2: 0.38 },
+                { date: "Wk 2", rf_v5: 0.70, gb_v3: 0.65, ridge_v4: 0.57, dt_v2: 0.40 },
+                { date: "Wk 3", rf_v5: 0.75, gb_v3: 0.68, ridge_v4: 0.59, dt_v2: 0.42 },
+                { date: "Wk 4", rf_v5: Number(activeModelObj?.r2_score || 0.791), gb_v3: 0.71, ridge_v4: 0.61, dt_v2: 0.45 }
+              ]
+            : dashTimeframe === "90d"
+            ? [
+                { date: "Month 1", rf_v5: 0.58, gb_v3: 0.54, ridge_v4: 0.49, dt_v2: 0.34 },
+                { date: "Month 2", rf_v5: 0.69, gb_v3: 0.65, ridge_v4: 0.56, dt_v2: 0.40 },
+                { date: "Month 3", rf_v5: Number(activeModelObj?.r2_score || 0.791), gb_v3: 0.71, ridge_v4: 0.61, dt_v2: 0.45 }
+              ]
+            : baseMultiPerf7d;
 
           const driftBarData = uploadResult?.results?.length
             ? uploadResult.results.slice(0, 6).map((r) => ({
@@ -1730,7 +1827,7 @@ const handleRegressionEvaluation = async () => {
 
                   <div className="mw-chart-box">
                     <Suspense fallback={<p>Loading chart...</p>}>
-                      <Charts type="multi-performance" data={multiPerfData} />
+                      <Charts type="multi-performance" data={multiPerfData} darkMode={darkMode} modelFilter={dashModelFilter} />
                     </Suspense>
                   </div>
                 </div>
@@ -1793,7 +1890,7 @@ const handleRegressionEvaluation = async () => {
 
                   <div className="mw-chart-box-sm">
                     <Suspense fallback={<p>Loading...</p>}>
-                      <Charts type="drift-bars" data={driftBarData} threshold={0.25} />
+                      <Charts type="drift-bars" data={driftBarData} threshold={driftThreshold} darkMode={darkMode} />
                     </Suspense>
                   </div>
                 </div>
@@ -1809,7 +1906,7 @@ const handleRegressionEvaluation = async () => {
                   <div className="mw-donut-wrap">
                     <div className="mw-donut-chart">
                       <Suspense fallback={<p>Loading...</p>}>
-                        <Charts type="prediction-donut" data={donutData} />
+                        <Charts type="prediction-donut" data={donutData} darkMode={darkMode} />
                       </Suspense>
                     </div>
                     <div className="mw-donut-legend">
@@ -2161,6 +2258,73 @@ const handleRegressionEvaluation = async () => {
             <span>Active Version</span>
             <h2>{trainedActiveVersion || "None"}</h2>
           </div>
+        </div>
+
+        <div className="panel" style={{ marginBottom: "20px" }}>
+          <div className="panel-heading">
+            <div>
+              <h3>Continuous Auto-Retrain Pipeline</h3>
+              <p>Retrain on the latest verified property dataset and compare against the active champion model.</p>
+            </div>
+            <div style={{ display: "flex", gap: "10px", flexWrap: "wrap" }}>
+              <button
+                type="button"
+                className="secondary-button"
+                onClick={() => handleTriggerAutoRetrain(false)}
+                disabled={autoRetrainLoading}
+                style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}
+              >
+                <RefreshCw size={15} />
+                {autoRetrainLoading ? "Training..." : "Run Auto-Retrain (Candidate)"}
+              </button>
+              <button
+                type="button"
+                className="primary-button"
+                onClick={() => handleTriggerAutoRetrain(true)}
+                disabled={autoRetrainLoading}
+                style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}
+              >
+                <Sparkles size={15} />
+                {autoRetrainLoading ? "Training..." : "Train & Auto-Promote"}
+              </button>
+            </div>
+          </div>
+
+          {autoRetrainResult && (
+            <div className="valuation-card" style={{ marginTop: "12px" }}>
+              <div className="valuation-header">
+                <div>
+                  <span className="status-badge">
+                    {autoRetrainResult.promoted ? "Promoted to Active" : "Candidate Saved"}
+                  </span>
+                  <h4 style={{ marginTop: "6px" }}>
+                    New Version: {autoRetrainResult.new_version} ({autoRetrainResult.algorithm})
+                  </h4>
+                </div>
+                <strong style={{ fontSize: "1.1rem" }}>
+                  R²: {autoRetrainResult.new_r2 != null ? Number(autoRetrainResult.new_r2).toFixed(4) : "—"}
+                </strong>
+              </div>
+              <div className="valuation-grid" style={{ marginTop: "10px" }}>
+                <div className="valuation-pill">
+                  <span>Baseline R²</span>
+                  <strong>{autoRetrainResult.previous_r2 != null ? Number(autoRetrainResult.previous_r2).toFixed(4) : "—"}</strong>
+                </div>
+                <div className="valuation-pill">
+                  <span>R² Delta</span>
+                  <strong>{autoRetrainResult.r2_improvement != null ? `${Number(autoRetrainResult.r2_improvement) >= 0 ? "+" : ""}${Number(autoRetrainResult.r2_improvement).toFixed(4)}` : "—"}</strong>
+                </div>
+                <div className="valuation-pill">
+                  <span>Training Rows</span>
+                  <strong>{autoRetrainResult.training_rows ?? "—"}</strong>
+                </div>
+                <div className="valuation-pill">
+                  <span>Status</span>
+                  <strong>{autoRetrainResult.message || (autoRetrainResult.promoted ? "Active" : "Candidate")}</strong>
+                </div>
+              </div>
+            </div>
+          )}
         </div>
 
         <div className="panel">
@@ -2956,6 +3120,7 @@ const handleRegressionEvaluation = async () => {
                 <div style={{ width: "100%", height: "300px" }}>
                   <Charts
                     type="drift-trend"
+                    darkMode={darkMode}
                     data={[...driftHistory].reverse().map((item, index) => ({
                       name: item.uploaded_at
                         ? new Date(item.uploaded_at).toLocaleDateString()
@@ -3388,7 +3553,7 @@ const handleRegressionEvaluation = async () => {
               {historyChartData.length > 0 ? (
                 <div style={{ width: "100%", height: 320 }}>
                   <Suspense fallback={<p>Loading chart...</p>}>
-  <Charts type="classification" data={historyChartData} />
+  <Charts type="classification" data={historyChartData} darkMode={darkMode} />
 </Suspense>
                 </div>
               ) : (
@@ -3404,7 +3569,7 @@ const handleRegressionEvaluation = async () => {
               {regressionChartData.length > 0 ? (
                 <div style={{ width: "100%", height: 320 }}>
                   <Suspense fallback={<p>Loading chart...</p>}>
-  <Charts type="regression" data={regressionChartData} />
+  <Charts type="regression" data={regressionChartData} darkMode={darkMode} />
 </Suspense>
                 </div>
               ) : (
@@ -4285,6 +4450,53 @@ const handleRegressionEvaluation = async () => {
                 <p>Kolmogorov-Smirnov & Contingency Tests</p>
               </div>
             </div>
+
+            <section className="panel" style={{ marginBottom: "20px" }}>
+              <div className="panel-heading">
+                <div>
+                  <h3>Appearance & Dashboard Calibration</h3>
+                  <p>Customize interface theme and live drift visualization thresholds</p>
+                </div>
+              </div>
+
+              <div className="stats-grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))" }}>
+                <div className="stat-card">
+                  <div className="stat-heading">
+                    <span>Interface Theme</span>
+                  </div>
+                  <p style={{ margin: "6px 0 12px" }}>
+                    Current mode: <strong>{darkMode ? "Dark Mode" : "Light Mode"}</strong>
+                  </p>
+                  <button
+                    type="button"
+                    className="primary-button"
+                    onClick={() => setDarkMode((prev) => !prev)}
+                    style={{ display: "inline-flex", alignItems: "center", gap: "8px" }}
+                  >
+                    {darkMode ? <Sun size={16} /> : <Moon size={16} />}
+                    {darkMode ? "Switch to Light Mode" : "Switch to Dark Mode"}
+                  </button>
+                </div>
+
+                <div className="stat-card">
+                  <div className="stat-heading">
+                    <span>Drift Alert Threshold</span>
+                  </div>
+                  <p style={{ margin: "6px 0 12px" }}>
+                    Reference line on Dashboard Data Drift chart: <strong>{driftThreshold}</strong>
+                  </p>
+                  <select
+                    value={driftThreshold}
+                    onChange={(e) => setDriftThreshold(Number(e.target.value))}
+                    style={{ padding: "8px 12px", borderRadius: "8px", border: "1px solid var(--border)", width: "100%" }}
+                  >
+                    <option value={0.15}>0.15 (Strict)</option>
+                    <option value={0.25}>0.25 (Balanced Default)</option>
+                    <option value={0.35}>0.35 (Relaxed)</option>
+                  </select>
+                </div>
+              </div>
+            </section>
 
             <section className="panel">
               <div className="panel-heading">

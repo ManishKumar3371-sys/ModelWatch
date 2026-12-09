@@ -17,31 +17,30 @@ import {
   Line
 } from "recharts";
 
-/* Shared tooltip style */
-const tooltipStyle = {
-  backgroundColor: "#ffffff",
-  border: "1px solid #e2e8f0",
-  borderRadius: "8px",
-  boxShadow: "0 4px 12px rgba(15, 23, 42, 0.08)",
-  fontSize: "12px",
-  color: "#0f172a"
-};
-
-const gridProps = {
-  strokeDasharray: "3 3",
-  stroke: "#e2e8f0",
-  vertical: false
-};
-
-const axisStyle = {
-  fill: "#64748b",
-  fontSize: 11.5,
-  fontFamily: "Inter, sans-serif"
-};
-
 const DONUT_COLORS = ["#2563eb", "#f59e0b", "#8b5cf6", "#10b981"];
 
-function Charts({ type, data, threshold = 0.25 }) {
+function Charts({ type, data, threshold = 0.25, darkMode = false, modelFilter = "ALL" }) {
+  const tooltipStyle = {
+    backgroundColor: darkMode ? "#1e293b" : "#ffffff",
+    border: darkMode ? "1px solid #334155" : "1px solid #e2e8f0",
+    borderRadius: "8px",
+    boxShadow: "0 4px 12px rgba(15, 23, 42, 0.16)",
+    fontSize: "12px",
+    color: darkMode ? "#f8fafc" : "#0f172a"
+  };
+
+  const gridProps = {
+    strokeDasharray: "3 3",
+    stroke: darkMode ? "#334155" : "#e2e8f0",
+    vertical: false
+  };
+
+  const axisStyle = {
+    fill: darkMode ? "#94a3b8" : "#64748b",
+    fontSize: 11.5,
+    fontFamily: "Inter, sans-serif"
+  };
+
   if (type === "multi-performance") {
     return (
       <ResponsiveContainer width="100%" height="100%">
@@ -53,44 +52,52 @@ function Charts({ type, data, threshold = 0.25 }) {
           <Legend
             iconType="circle"
             iconSize={8}
-            wrapperStyle={{ fontSize: "12px", paddingTop: "8px", color: "#475569" }}
+            wrapperStyle={{ fontSize: "12px", paddingTop: "8px", color: darkMode ? "#cbd5e1" : "#475569" }}
           />
-          <Line
-            type="monotone"
-            dataKey="rf_v5"
-            name="random-forest-v5"
-            stroke="#2563eb"
-            strokeWidth={2}
-            dot={{ fill: "#2563eb", r: 3, strokeWidth: 0 }}
-            activeDot={{ r: 5 }}
-          />
-          <Line
-            type="monotone"
-            dataKey="gb_v3"
-            name="gradient-boosting-v3"
-            stroke="#10b981"
-            strokeWidth={2}
-            dot={{ fill: "#10b981", r: 3, strokeWidth: 0 }}
-            activeDot={{ r: 5 }}
-          />
-          <Line
-            type="monotone"
-            dataKey="ridge_v4"
-            name="ridge-regressor-v4"
-            stroke="#f59e0b"
-            strokeWidth={2}
-            dot={{ fill: "#f59e0b", r: 3, strokeWidth: 0 }}
-            activeDot={{ r: 5 }}
-          />
-          <Line
-            type="monotone"
-            dataKey="dt_v2"
-            name="decision-tree-v2"
-            stroke="#8b5cf6"
-            strokeWidth={2}
-            dot={{ fill: "#8b5cf6", r: 3, strokeWidth: 0 }}
-            activeDot={{ r: 5 }}
-          />
+          {(modelFilter === "ALL" || modelFilter === "RF") && (
+            <Line
+              type="monotone"
+              dataKey="rf_v5"
+              name="random-forest-v5"
+              stroke="#3b82f6"
+              strokeWidth={2.2}
+              dot={{ fill: "#3b82f6", r: 3, strokeWidth: 0 }}
+              activeDot={{ r: 5 }}
+            />
+          )}
+          {(modelFilter === "ALL" || modelFilter === "GB") && (
+            <Line
+              type="monotone"
+              dataKey="gb_v3"
+              name="gradient-boosting-v3"
+              stroke="#10b981"
+              strokeWidth={2.2}
+              dot={{ fill: "#10b981", r: 3, strokeWidth: 0 }}
+              activeDot={{ r: 5 }}
+            />
+          )}
+          {modelFilter === "ALL" && (
+            <Line
+              type="monotone"
+              dataKey="ridge_v4"
+              name="ridge-regressor-v4"
+              stroke="#f59e0b"
+              strokeWidth={2}
+              dot={{ fill: "#f59e0b", r: 3, strokeWidth: 0 }}
+              activeDot={{ r: 5 }}
+            />
+          )}
+          {modelFilter === "ALL" && (
+            <Line
+              type="monotone"
+              dataKey="dt_v2"
+              name="decision-tree-v2"
+              stroke="#8b5cf6"
+              strokeWidth={2}
+              dot={{ fill: "#8b5cf6", r: 3, strokeWidth: 0 }}
+              activeDot={{ r: 5 }}
+            />
+          )}
         </LineChart>
       </ResponsiveContainer>
     );
@@ -113,7 +120,7 @@ function Charts({ type, data, threshold = 0.25 }) {
           <Bar
             dataKey="score"
             name="Drift Score"
-            fill="#2563eb"
+            fill="#3b82f6"
             radius={[4, 4, 0, 0]}
           />
         </BarChart>
@@ -145,7 +152,7 @@ function Charts({ type, data, threshold = 0.25 }) {
             y="47%"
             textAnchor="middle"
             dominantBaseline="middle"
-            style={{ fontSize: "12px", fontWeight: 600, fill: "#0f172a" }}
+            style={{ fontSize: "12px", fontWeight: 600, fill: darkMode ? "#f8fafc" : "#0f172a" }}
           >
             Current
           </text>
@@ -154,7 +161,7 @@ function Charts({ type, data, threshold = 0.25 }) {
             y="57%"
             textAnchor="middle"
             dominantBaseline="middle"
-            style={{ fontSize: "11px", fontWeight: 500, fill: "#64748b" }}
+            style={{ fontSize: "11px", fontWeight: 500, fill: darkMode ? "#94a3b8" : "#64748b" }}
           >
             Data
           </text>
@@ -183,10 +190,10 @@ function Charts({ type, data, threshold = 0.25 }) {
             type="monotone"
             dataKey="score"
             name="Score"
-            stroke="#2563eb"
+            stroke="#3b82f6"
             fill="url(#blueGrad)"
             strokeWidth={2.5}
-            dot={{ fill: "#2563eb", r: 3 }}
+            dot={{ fill: "#3b82f6", r: 3 }}
             activeDot={{ r: 5 }}
           />
         </AreaChart>
@@ -219,10 +226,10 @@ function Charts({ type, data, threshold = 0.25 }) {
             type="monotone"
             dataKey="accuracy"
             name="Accuracy (%)"
-            stroke="#2563eb"
+            stroke="#3b82f6"
             fill="url(#accGrad)"
             strokeWidth={2.5}
-            dot={{ fill: "#2563eb", r: 3 }}
+            dot={{ fill: "#3b82f6", r: 3 }}
           />
           <Area
             type="monotone"
@@ -305,10 +312,10 @@ function Charts({ type, data, threshold = 0.25 }) {
             type="monotone"
             dataKey="total_features"
             name="Total Features"
-            stroke="#2563eb"
+            stroke="#3b82f6"
             strokeWidth={2}
             strokeDasharray="5 3"
-            dot={{ fill: "#2563eb", r: 3 }}
+            dot={{ fill: "#3b82f6", r: 3 }}
           />
         </LineChart>
       </ResponsiveContainer>
