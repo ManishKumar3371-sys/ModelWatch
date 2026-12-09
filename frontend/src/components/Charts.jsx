@@ -1,8 +1,13 @@
-
 import {
   ResponsiveContainer,
   AreaChart,
   Area,
+  BarChart,
+  Bar,
+  PieChart,
+  Pie,
+  Cell,
+  ReferenceLine,
   XAxis,
   YAxis,
   Tooltip,
@@ -15,34 +20,157 @@ import {
 /* Shared tooltip style */
 const tooltipStyle = {
   backgroundColor: "#ffffff",
-  border: "1px solid #ddd8cf",
+  border: "1px solid #e2e8f0",
   borderRadius: "8px",
-  boxShadow: "0 4px 12px rgba(0,0,0,.08)",
+  boxShadow: "0 4px 12px rgba(15, 23, 42, 0.08)",
   fontSize: "12px",
-  color: "#1a2b1b"
+  color: "#0f172a"
 };
 
 const gridProps = {
-  strokeDasharray: "4 4",
-  stroke: "#e9e3d8",
+  strokeDasharray: "3 3",
+  stroke: "#e2e8f0",
   vertical: false
 };
 
 const axisStyle = {
-  fill: "#7a9079",
+  fill: "#64748b",
   fontSize: 11.5,
   fontFamily: "Inter, sans-serif"
 };
 
-function Charts({ type, data }) {
+const DONUT_COLORS = ["#2563eb", "#f59e0b", "#8b5cf6", "#10b981"];
+
+function Charts({ type, data, threshold = 0.25 }) {
+  if (type === "multi-performance") {
+    return (
+      <ResponsiveContainer width="100%" height="100%">
+        <LineChart data={data} margin={{ top: 8, right: 12, left: -16, bottom: 0 }}>
+          <CartesianGrid {...gridProps} />
+          <XAxis dataKey="date" tick={axisStyle} axisLine={false} tickLine={false} />
+          <YAxis domain={[0, 1]} ticks={[0, 0.2, 0.4, 0.6, 0.8, 1.0]} tick={axisStyle} axisLine={false} tickLine={false} />
+          <Tooltip contentStyle={tooltipStyle} />
+          <Legend
+            iconType="circle"
+            iconSize={8}
+            wrapperStyle={{ fontSize: "12px", paddingTop: "8px", color: "#475569" }}
+          />
+          <Line
+            type="monotone"
+            dataKey="rf_v5"
+            name="random-forest-v5"
+            stroke="#2563eb"
+            strokeWidth={2}
+            dot={{ fill: "#2563eb", r: 3, strokeWidth: 0 }}
+            activeDot={{ r: 5 }}
+          />
+          <Line
+            type="monotone"
+            dataKey="gb_v3"
+            name="gradient-boosting-v3"
+            stroke="#10b981"
+            strokeWidth={2}
+            dot={{ fill: "#10b981", r: 3, strokeWidth: 0 }}
+            activeDot={{ r: 5 }}
+          />
+          <Line
+            type="monotone"
+            dataKey="ridge_v4"
+            name="ridge-regressor-v4"
+            stroke="#f59e0b"
+            strokeWidth={2}
+            dot={{ fill: "#f59e0b", r: 3, strokeWidth: 0 }}
+            activeDot={{ r: 5 }}
+          />
+          <Line
+            type="monotone"
+            dataKey="dt_v2"
+            name="decision-tree-v2"
+            stroke="#8b5cf6"
+            strokeWidth={2}
+            dot={{ fill: "#8b5cf6", r: 3, strokeWidth: 0 }}
+            activeDot={{ r: 5 }}
+          />
+        </LineChart>
+      </ResponsiveContainer>
+    );
+  }
+
+  if (type === "drift-bars") {
+    return (
+      <ResponsiveContainer width="100%" height="100%">
+        <BarChart data={data} margin={{ top: 10, right: 8, left: -20, bottom: 0 }} barSize={24}>
+          <CartesianGrid {...gridProps} />
+          <XAxis dataKey="feature" tick={{ ...axisStyle, fontSize: 10.5 }} axisLine={false} tickLine={false} />
+          <YAxis domain={[0, 0.45]} ticks={[0, 0.1, 0.2, 0.3, 0.4]} tick={axisStyle} axisLine={false} tickLine={false} />
+          <Tooltip contentStyle={tooltipStyle} />
+          <ReferenceLine
+            y={threshold}
+            stroke="#ef4444"
+            strokeDasharray="4 4"
+            strokeWidth={1.5}
+          />
+          <Bar
+            dataKey="score"
+            name="Drift Score"
+            fill="#2563eb"
+            radius={[4, 4, 0, 0]}
+          />
+        </BarChart>
+      </ResponsiveContainer>
+    );
+  }
+
+  if (type === "prediction-donut") {
+    return (
+      <ResponsiveContainer width="100%" height="100%">
+        <PieChart>
+          <Pie
+            data={data}
+            cx="50%"
+            cy="50%"
+            innerRadius={48}
+            outerRadius={72}
+            paddingAngle={2}
+            dataKey="value"
+            stroke="none"
+          >
+            {data.map((entry, idx) => (
+              <Cell key={`cell-${idx}`} fill={entry.color || DONUT_COLORS[idx % DONUT_COLORS.length]} />
+            ))}
+          </Pie>
+          <Tooltip contentStyle={tooltipStyle} />
+          <text
+            x="50%"
+            y="47%"
+            textAnchor="middle"
+            dominantBaseline="middle"
+            style={{ fontSize: "12px", fontWeight: 600, fill: "#0f172a" }}
+          >
+            Current
+          </text>
+          <text
+            x="50%"
+            y="57%"
+            textAnchor="middle"
+            dominantBaseline="middle"
+            style={{ fontSize: "11px", fontWeight: 500, fill: "#64748b" }}
+          >
+            Data
+          </text>
+        </PieChart>
+      </ResponsiveContainer>
+    );
+  }
+
   if (type === "overview") {
     return (
       <ResponsiveContainer width="100%" height="100%">
         <AreaChart data={data} margin={{ top: 4, right: 8, left: -18, bottom: 0 }}>
           <defs>
-            <linearGradient id="sageGrad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%"   stopColor="#648f65" stopOpacity={0.25} />
-              <stop offset="100%" stopColor="#648f65" stopOpacity={0}    />
+            <linearGradient id="blueGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#2563eb" stopOpacity={0.22} />
+              <stop offset="100%" stopColor="#2563eb" stopOpacity={0} />
             </linearGradient>
           </defs>
 
@@ -55,10 +183,10 @@ function Charts({ type, data }) {
             type="monotone"
             dataKey="score"
             name="Score"
-            stroke="#4a7a4b"
-            fill="url(#sageGrad)"
+            stroke="#2563eb"
+            fill="url(#blueGrad)"
             strokeWidth={2.5}
-            dot={{ fill: "#4a7a4b", r: 3 }}
+            dot={{ fill: "#2563eb", r: 3 }}
             activeDot={{ r: 5 }}
           />
         </AreaChart>
@@ -72,12 +200,12 @@ function Charts({ type, data }) {
         <AreaChart data={data} margin={{ top: 4, right: 8, left: -18, bottom: 0 }}>
           <defs>
             <linearGradient id="accGrad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%"   stopColor="#4a7a4b" stopOpacity={0.2} />
-              <stop offset="100%" stopColor="#4a7a4b" stopOpacity={0}   />
+              <stop offset="0%" stopColor="#2563eb" stopOpacity={0.2} />
+              <stop offset="100%" stopColor="#2563eb" stopOpacity={0} />
             </linearGradient>
             <linearGradient id="f1Grad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%"   stopColor="#d94030" stopOpacity={0.15} />
-              <stop offset="100%" stopColor="#d94030" stopOpacity={0}    />
+              <stop offset="0%" stopColor="#10b981" stopOpacity={0.15} />
+              <stop offset="100%" stopColor="#10b981" stopOpacity={0} />
             </linearGradient>
           </defs>
 
@@ -91,19 +219,19 @@ function Charts({ type, data }) {
             type="monotone"
             dataKey="accuracy"
             name="Accuracy (%)"
-            stroke="#4a7a4b"
+            stroke="#2563eb"
             fill="url(#accGrad)"
             strokeWidth={2.5}
-            dot={{ fill: "#4a7a4b", r: 3 }}
+            dot={{ fill: "#2563eb", r: 3 }}
           />
           <Area
             type="monotone"
             dataKey="f1"
             name="F1 Score (%)"
-            stroke="#d94030"
+            stroke="#10b981"
             fill="url(#f1Grad)"
             strokeWidth={2.5}
-            dot={{ fill: "#d94030", r: 3 }}
+            dot={{ fill: "#10b981", r: 3 }}
           />
         </AreaChart>
       </ResponsiveContainer>
@@ -116,12 +244,12 @@ function Charts({ type, data }) {
         <AreaChart data={data} margin={{ top: 4, right: 8, left: -18, bottom: 0 }}>
           <defs>
             <linearGradient id="maeGrad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%"   stopColor="#a06b10" stopOpacity={0.2} />
-              <stop offset="100%" stopColor="#a06b10" stopOpacity={0}   />
+              <stop offset="0%" stopColor="#f59e0b" stopOpacity={0.2} />
+              <stop offset="100%" stopColor="#f59e0b" stopOpacity={0} />
             </linearGradient>
             <linearGradient id="rmseGrad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%"   stopColor="#d94030" stopOpacity={0.15} />
-              <stop offset="100%" stopColor="#d94030" stopOpacity={0}    />
+              <stop offset="0%" stopColor="#ef4444" stopOpacity={0.15} />
+              <stop offset="100%" stopColor="#ef4444" stopOpacity={0} />
             </linearGradient>
           </defs>
 
@@ -135,19 +263,19 @@ function Charts({ type, data }) {
             type="monotone"
             dataKey="mae"
             name="MAE"
-            stroke="#a06b10"
+            stroke="#f59e0b"
             fill="url(#maeGrad)"
             strokeWidth={2.5}
-            dot={{ fill: "#a06b10", r: 3 }}
+            dot={{ fill: "#f59e0b", r: 3 }}
           />
           <Area
             type="monotone"
             dataKey="rmse"
             name="RMSE"
-            stroke="#d94030"
+            stroke="#ef4444"
             fill="url(#rmseGrad)"
             strokeWidth={2.5}
-            dot={{ fill: "#d94030", r: 3 }}
+            dot={{ fill: "#ef4444", r: 3 }}
           />
         </AreaChart>
       </ResponsiveContainer>
@@ -168,19 +296,19 @@ function Charts({ type, data }) {
             type="monotone"
             dataKey="drifted_features"
             name="Drifted Features"
-            stroke="#d94030"
+            stroke="#ef4444"
             strokeWidth={2.5}
-            dot={{ fill: "#d94030", r: 4 }}
+            dot={{ fill: "#ef4444", r: 4 }}
             activeDot={{ r: 6 }}
           />
           <Line
             type="monotone"
             dataKey="total_features"
             name="Total Features"
-            stroke="#648f65"
+            stroke="#2563eb"
             strokeWidth={2}
             strokeDasharray="5 3"
-            dot={{ fill: "#648f65", r: 3 }}
+            dot={{ fill: "#2563eb", r: 3 }}
           />
         </LineChart>
       </ResponsiveContainer>
